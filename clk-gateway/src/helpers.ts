@@ -6,6 +6,7 @@ import {
   keccak256,
   AbiCoder,
   ethers,
+  isError,
   verifyTypedData,
 } from "ethers";
 import {
@@ -78,6 +79,14 @@ export function isOffchainLookupError(
     typeof errorDisc.args[2] === "string" &&
     typeof errorDisc.args[3] === "string" &&
     typeof errorDisc.args[4] === "string"
+  );
+}
+
+/** ethers >= 6.17 rejects with this, instead of returning null, when an ENS name has no resolver */
+export function isResolverNotFoundError(error: unknown): boolean {
+  return (
+    isError(error, "CALL_EXCEPTION") &&
+    error.reason === "ResolverNotFound(bytes)"
   );
 }
 
