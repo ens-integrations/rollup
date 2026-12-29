@@ -8,7 +8,7 @@ jest.mock("../setup", () => ({
   parentTLD: "eth",
   clickNameServiceContract: {},
   nodleNameServiceContract: {},
-  l1Provider: {},
+  l1Provider: { resolveName: jest.fn() },
   l2Wallet: {},
 }));
 
@@ -37,10 +37,14 @@ jest.mock("../helpers", () => ({
   fetchZyfiSponsored: jest.fn(),
   isOffchainLookupError: jest.fn(),
   isParsableError: jest.fn(),
+  isResolverNotFoundError:
+    jest.requireActual("../helpers").isResolverNotFoundError,
   validateSignature: jest.fn(),
 }));
 
+import { Interface } from "ethers";
 import express from "express";
+import { l1Provider } from "../setup";
 import namesRouter from "./names";
 
 // Create test app
@@ -171,5 +175,38 @@ describe("POST /name/validate-handle - Integration Test", () => {
 
     expect(response.body).toHaveProperty("error");
     expect(response.body.error).toContain("Unsupported service");
+  });
+});
+
+describe("POST /name/resolve", () => {
+  const resolveName = l1Provider.resolveName as jest.Mock;
+
+  it("should return the address of a name outside our domains", async () => {
+    const address = "0x2222222222222222222222222222222222222222";
+    resolveName.mockResolvedValueOnce(address);
+
+    const response = await request(app)
+      .post("/name/resolve")
+      .send({ name: "ur.integration-tests.eth" })
+      .expect(200);
+
+    expect(resolveName).toHaveBeenCalledWith("ur.integration-tests.eth");
+    expect(response.body).toEqual({ owner: address });
+  });
+
+  it("should return owner:null when the name has no resolver", async () => {
+    // Same error that ethers builds from the Universal Resolver revert
+    const iface = new Interface(["error ResolverNotFound(bytes name)"]);
+    const data = iface.encodeErrorResult("ResolverNotFound", ["0x00"]);
+    resolveName.mockRejectedValueOnce(
+      iface.makeError(data, { to: null, data: "0x" }),
+    );
+
+    const response = await request(app)
+      .post("/name/resolve")
+      .send({ name: "sub.not-registered.eth" })
+      .expect(200);
+
+    expect(response.body).toEqual({ owner: null });
   });
 });

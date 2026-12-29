@@ -86,7 +86,7 @@ export function isOffchainLookupError(
 export function isResolverNotFoundError(error: unknown): boolean {
   return (
     isError(error, "CALL_EXCEPTION") &&
-    error.reason === "ResolverNotFound(bytes)"
+    error.revert?.name === "ResolverNotFound"
   );
 }
 
