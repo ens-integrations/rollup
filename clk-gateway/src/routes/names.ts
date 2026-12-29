@@ -14,6 +14,7 @@ import {
   fetchZyfiSponsored,
   isOffchainLookupError,
   isParsableError,
+  isResolverNotFoundError,
   validateSignature,
 } from "../helpers";
 import { CLICK_RESOLVER_INTERFACE } from "../interfaces";
@@ -499,6 +500,11 @@ router.post(
         owner,
       });
     } catch (error) {
+      if (isResolverNotFoundError(error)) {
+        res.status(200).send({ owner: null });
+        return;
+      }
+
       if (isParsableError(error)) {
         const decodedError = CLICK_RESOLVER_INTERFACE.parseError(error.data);
         if (isOffchainLookupError(decodedError)) {

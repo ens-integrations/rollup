@@ -1,4 +1,9 @@
-import { buildTypedData, toLengthPrefixedBytes } from "./helpers";
+import { Interface, makeError } from "ethers";
+import {
+  buildTypedData,
+  isResolverNotFoundError,
+  toLengthPrefixedBytes,
+} from "./helpers";
 import { NAME_SERVICE_INTERFACE } from "./interfaces";
 import {
   buildZyfiRegisterRequest,
@@ -22,6 +27,38 @@ describe("toLengthPrefixedBytes", () => {
         52, 53, 54, 55, 56, 57, 48, 3, 99, 108, 107, 3, 101, 116, 104,
       ])
     );
+  });
+});
+
+describe("isResolverNotFoundError", () => {
+  const iface = new Interface([
+    "error ResolverNotFound(bytes name)",
+    "error ResolverNotContract(bytes name, address resolver)",
+  ]);
+  const tx = { to: testOwner, data: "0x" };
+  const revertWith = (name: string, args: unknown[]) =>
+    iface.makeError(iface.encodeErrorResult(name, args), tx);
+
+  test("matches the ResolverNotFound revert only", () => {
+    expect(
+      isResolverNotFoundError(revertWith("ResolverNotFound", ["0x00"]))
+    ).toBe(true);
+    expect(
+      isResolverNotFoundError(
+        revertWith("ResolverNotContract", ["0x00", testOwner])
+      )
+    ).toBe(false);
+  });
+
+  test("does not match an RPC failure", () => {
+    expect(
+      isResolverNotFoundError(
+        makeError("could not detect network", "NETWORK_ERROR", {
+          event: "noNetwork",
+        })
+      )
+    ).toBe(false);
+    expect(isResolverNotFoundError(iface.makeError("0x", tx))).toBe(false);
   });
 });
 
